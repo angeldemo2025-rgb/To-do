@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Inventario Pro</title>
+
+<style>
+*{
+  box-sizing:border-box;
+}
+
+body{
+  margin:0;
+  font-family:Arial;
+  background:#000;
+  color:#fff;
+}
+
+header{
+  background:#111;
+  padding:15px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  position:sticky;
+  top:0;
+  z-index:100;
+}
+
+.nav-btns{
+  display:flex;
+  gap:10px;
+}
+
+.nav-btns button{
+  background:#333;
+  color:white;
+  border:none;
+  padding:8px 12px;
+  border-radius:8px;
+  font-size:18px;
+}
+
+.menu-btn{
+  font-size:25px;
+  cursor:pointer;
+}
+
+.menu{
+  position:fixed;
+  top:0;
+  left:-250px;
+  width:220px;
+  height:100%;
+  background:#222;
+  padding:20px;
+  transition:.3s;
+  z-index:999;
+}
+
+.menu.active{
+  left:0;
+}
+
+.menu button{
+  width:100%;
+  padding:12px;
+  margin:10px 0;
+  border:none;
+  border-radius:10px;
+  font-size:16px;
+}
+
+.container{
+  padding:15px;
+  padding-bottom:120px;
+}
+
+.item{
+  background:#1e1e1e;
+  padding:15px;
+  border-radius:12px;
+  margin-bottom:10px;
+}
+
+input,
+textarea,
+select{
+  width:100%;
+  padding:10px;
+  border:none;
+  border-radius:10px;
+  margin-bottom:10px;
+}
+
+button{
+  cursor:pointer;
+  touch-action:manipulation;
+}
+
+.fab{
+  position:fixed;
+  top:50%;
+  right:15px;
+  transform:translateY(-50%);
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  z-index:100;
+}
+
+.btn{
+  width:60px;
+  height:60px;
+  border-radius:50%;
+  border:none;
+  font-size:25px;
+}
+
+.btn-add{
+  background:white;
+}
+
+.btn-share{
+  background:#2196f3;
+  color:white;
+}
+
+.bottom-bar{
+  position:fixed;
+  bottom:0;
+  left:0;
+  width:100%;
+  background:#111;
+  display:flex;
+  gap:10px;
+  padding:10px;
+  z-index:100;
+}
+
+.bottom-bar input{
+  margin:0;
+}
+
+.check-btn{
+  width:40px;
+  height:40px;
+  font-size:18px;
+}
+
+img{
+  border-radius:10px;
+  margin-top:10px;
+}
+
+.light{
+  background:white;
+  color:black;
+}
+
+.light .item{
+  background:#eee;
+  color:black;
+}
+
+.light header,
+.light .bottom-bar,
+.light .menu{
+  background:#ddd;
+  color:black;
+}
+
+.light .nav-btns button{
+  background:#bbb;
+  color:black;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+
+  <div class="menu-btn" onclick="toggleMenu()">☰</div>
+
+  <div class="nav-btns">
+    <button onclick="volver()">⬅️</button>
+    <button onclick="siguiente()">➡️</button>
+  </div>
+
+  <h2 id="titulo">Inicio</h2>
+
+</header>
+
+<div class="menu" id="menu">
+
+  <button onclick="irInicio()">🏠 Inicio</button>
+
+  <button onclick="irListas()">📋 Listas</button>
+
+  <button onclick="irChecklist()">✅ Checklists</button>
+
+  <button onclick="cambiarTema()">🌙 Tema</button>
+
+  <button onclick="cambiarIdioma()">🌎 Idioma</button>
+
+</div>
+
+<div class="container" id="app"></div>
+
+<div class="fab">
+
+  <button class="btn btn-share" onclick="compartir()">📤</button>
+
+  <button class="btn btn-add" onclick="accionPrincipal()">+</button>
+
+</div>
+
+<!-- FIREBASE -->
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+  getDatabase,
+  ref,
+  set,
+  push,
+  onValue,
+  remove,
+  update
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBpWDSAOYjkaJCSjpkzcIy2PuPKCLvwGWE",
+  authDomain: "inventario-app-bf9af.firebaseapp.com",
+  databaseURL: "https://inventario-app-bf9af-default-rtdb.firebaseio.com",
+  projectId: "inventario-app-bf9af",
+  storageBucket: "inventario-app-bf9af.firebasestorage.app",
+  messagingSenderId: "737450804732",
+  appId: "1:737450804732:web:1e9ae74a1d9e8ecd2c1e79"
+};
+
+const appFirebase = initializeApp(firebaseConfig);
+
+const db = getDatabase(appFirebase);
+
+window.db = db;
+window.ref = ref;
+window.set = set;
+window.push = push;
+window.onValue = onValue;
+window.remove = remove;
+window.update = update;
+
+</script>
+
+<script type="module">
+
+let vista="inicio";
+
+let historial=[];
+
+let listas=[];
+
+let checklist=[];
+
+let listaActual=null;
+
+const listasRef = ref(db,"listas");
+
+const checklistRef = ref(db,"checklist");
+
+onValue(listasRef,(snapshot)=>{
+
+  listas=[];
+
+  snapshot.forEach((item)=>{
+
+    listas.push({
+      id:item.key,
+      ...item.val()
+    });
+
+  });
+
+  render();
+
+});
+
+onValue(checklistRef,(snapshot)=>{
+
+  checklist=[];
+
+  snapshot.forEach((item)=>{
+
+    checklist.push({
+      id:item.key,
+      ...item.val()
+    });
+
+  });
+
+  render();
+
+});
+
+window.toggleMenu = function(){
+
+  document.getElementById("menu")
+  .classList.toggle("active");
+
+}
+
+function cerrarMenu(){
+
+  document.getElementById("menu")
+  .classList.remove("active");
+
+}
+
+function guardarHistorial(){
+
+  historial.push(vista);
+
+}
+
+window.volver = function(){
+
+  if(historial.length>0){
+
+    vista = historial.pop();
+
+    render();
+
+  }
+
+}
+
+window.siguiente = function(){
+
+  if(vista=="inicio") vista="listas";
+
+  else if(vista=="listas") vista="checklist";
+
+  else if(vista=="checklist") vista="inicio";
+
+  render();
+
+}
+
+window.irInicio = function(){
+
+  guardarHistorial();
+
+  vista="inicio";
+
+  render();
+
+  cerrarMenu();
+
+}
+
+window.irListas = function(){
+
+  guardarHistorial();
+
+  vista="listas";
+
+  render();
+
+  cerrarMenu();
+
+}
+
+window.irChecklist = function(){
+
+  guardarHistorial();
+
+  vista="checklist";
+
+  render();
+
+  cerrarMenu();
+
+}
+
+window.cambiarTema = function(){
+
+  document.body.classList.toggle("light");
+
+}
+
+window.cambiarIdioma = function(){
+
+  const idioma = prompt("es / en");
+
+  if(idioma=="en"){
+
+    alert("Language changed");
+
+  }else{
+
+    alert("Idioma cambiado");
+
+  }
+
+}
+
+window.compartir = async function(){
+
+  if(navigator.share){
+
+    await navigator.share({
+      title:"Inventario Pro",
+      text:"Mira mi app 🔥",
+      url:location.href
+    });
+
+  }else{
+
+    alert("Tu dispositivo no soporta compartir");
+
+  }
+
+}
+
+window.accionPrincipal = async function(){
+
+  if(vista=="listas"){
+
+    const nombre = prompt("Nombre lista");
+
+    if(!nombre) return;
+
+    await push(
+      listasRef,
+      {
+        nombre,
+        articulos:[]
+      }
+    );
+
+  }
+
+  if(vista=="detalleLista"){
+
+    agregarArticulo();
+
+  }
+
+  if(vista=="checklist"){
+
+    const nombre = prompt("Nombre checklist");
+
+    if(!nombre) return;
+
+    await push(
+      checklistRef,
+      {
+        nombre,
+        preguntas:[]
+      }
+    );
+
+  }
+
+  if(vista=="detalleChecklist"){
+
+    agregarPregunta();
+
+  }
+
+}
+
+function render(){
+
+  const app=document.getElementById("app");
+
+  app.innerHTML="";
+
+  if(vista=="inicio"){
+
+    titulo.innerText="Inicio";
+
+    app.innerHTML=`
+
+      <h2>🔥 Inventario Pro</h2>
+
+      <p>
+      App conectada con Firebase
+      </p>
+
+    `;
+
+  }
+
+  if(vista=="listas"){
+
+    titulo.innerText="Listas";
+
+    listas.forEach((l,i)=>{
+
+      app.innerHTML+=`
+
+        <div class="item"
+        onclick="abrirLista(${i})">
+
+          <h3>${l.nombre}</h3>
+
+          <button
+          onclick="event.stopPropagation(); eliminarLista('${l.id}')"
+          style="
+          background:red;
+          color:white;
+          border:none;
+          padding:10px;
+          border-radius:10px;
+          ">
+          🗑 Eliminar
+          </button>
+
+        </div>
+
+      `;
+
+    });
+
+  }
+
+  if(vista=="detalleLista"){
+
+    titulo.innerText=listaActual.nombre;
+
+    listaActual.articulos =
+    listaActual.articulos || [];
+
+    listaActual.articulos.forEach((a,i)=>{
+
+      app.innerHTML+=`
+
+        <div class="item">
+
+          <div style="
+          display:flex;
+          justify-content:space-between;
+          align-items:center;
+          gap:10px">
+
+            <span>${a.nombre}</span>
+
+            <input
+            type="number"
+            value="${a.cantidad}"
+            onchange="editarCantidad(this,${i})"
+            style="width:70px">
+
+            <button
+            onclick="eliminarArticulo(${i})"
+            style="
+            background:red;
+            color:white;
+            border:none;
+            border-radius:8px;
+            padding:10px;
+            ">
+            🗑
+            </button>
+
+          </div>
+
+        </div>
+
+      `;
+
+    });
+
+    app.innerHTML+=`
+
+    <div class="bottom-bar">
+
+      <input id="nombre"
+      placeholder="Artículo">
+
+      <input id="cantidad"
+      type="number"
+      placeholder="Cant.">
+
+      <button onclick="agregarArticulo()">
+      ✔
+      </button>
+
+    </div>
+
+    `;
+
+  }
+
+  if(vista=="checklist"){
+
+    titulo.innerText="Checklists";
+
+    checklist.forEach((c,i)=>{
+
+      app.innerHTML+=`
+
+        <div class="item"
+        onclick="abrirChecklist(${i})">
+
+          <h3>${c.nombre}</h3>
+
+          <button
+          onclick="event.stopPropagation(); eliminarChecklist('${c.id}')"
+          style="
+          background:red;
+          color:white;
+          border:none;
+          padding:10px;
+          border-radius:10px;
+          ">
+          🗑 Eliminar
+          </button>
+
+        </div>
+
+      `;
+
+    });
+
+  }
+
+  if(vista=="detalleChecklist"){
+
+    titulo.innerText=listaActual.nombre;
+
+    listaActual.preguntas =
+    listaActual.preguntas || [];
+
+    listaActual.preguntas.forEach((p,i)=>{
+
+      app.innerHTML+=`
+
+        <div class="item">
+
+          <div style="
+          display:flex;
+          align-items:center;
+          gap:10px">
+
+            <button
+            class="check-btn"
+            onclick="toggle(${i})">
+
+              ${p.ok ? "✔" : "❌"}
+
+            </button>
+
+            <textarea
+            onchange="editarPregunta(this,${i})"
+            placeholder="Escribe la pregunta...">${p.texto}</textarea>
+
+          </div>
+
+          <input
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onchange="foto(event,${i})">
+
+          ${p.img
+            ? `<img src="${p.img}" width="100%">`
+            : ""
+          }
+
+          ${p.img
+            ? `<button onclick="borrarFoto(${i})">
+            🗑 Borrar foto
+            </button>`
+            : ""
+          }
+
+        </div>
+
+      `;
+
+    });
+
+  }
+
+}
+
+window.abrirLista = function(i){
+
+  guardarHistorial();
+
+  listaActual = listas[i];
+
+  vista="detalleLista";
+
+  render();
+
+}
+
+window.agregarArticulo = async function(){
+
+  const n=document.getElementById("nombre")?.value;
+
+  const c=document.getElementById("cantidad")?.value;
+
+  if(!n) return;
+
+  listaActual.articulos.push({
+    nombre:n,
+    cantidad:c || 0
+  });
+
+  await update(
+    ref(db,"listas/"+listaActual.id),
+    {
+      articulos:listaActual.articulos
+    }
+  );
+
+}
+
+window.editarCantidad = async function(el,i){
+
+  listaActual.articulos[i].cantidad = el.value;
+
+  await update(
+    ref(db,"listas/"+listaActual.id),
+    {
+      articulos:listaActual.articulos
+    }
+  );
+
+}
+
+window.eliminarArticulo = async function(i){
+
+  listaActual.articulos.splice(i,1);
+
+  await update(
+    ref(db,"listas/"+listaActual.id),
+    {
+      articulos:listaActual.articulos
+    }
+  );
+
+}
+
+window.eliminarLista = async function(id){
+
+  await remove(
+    ref(db,"listas/"+id)
+  );
+
+}
+
+window.abrirChecklist = function(i){
+
+  guardarHistorial();
+
+  listaActual = checklist[i];
+
+  vista="detalleChecklist";
+
+  render();
+
+}
+
+window.agregarPregunta = async function(){
+
+  listaActual.preguntas.push({
+    texto:"",
+    ok:false,
+    img:null
+  });
+
+  await update(
+    ref(db,"checklist/"+listaActual.id),
+    {
+      preguntas:listaActual.preguntas
+    }
+  );
+
+}
+
+window.editarPregunta = async function(el,i){
+
+  listaActual.preguntas[i].texto=el.value;
+
+  await update(
+    ref(db,"checklist/"+listaActual.id),
+    {
+      preguntas:listaActual.preguntas
+    }
+  );
+
+}
+
+window.toggle = async function(i){
+
+  listaActual.preguntas[i].ok =
+  !listaActual.preguntas[i].ok;
+
+  await update(
+    ref(db,"checklist/"+listaActual.id),
+    {
+      preguntas:listaActual.preguntas
+    }
+  );
+
+}
+
+window.foto = function(e,i){
+
+  const file=e.target.files[0];
+
+  if(!file) return;
+
+  const reader=new FileReader();
+
+  reader.onload=async ()=>{
+
+    listaActual.preguntas[i].img =
+    reader.result;
+
+    await update(
+      ref(db,"checklist/"+listaActual.id),
+      {
+        preguntas:listaActual.preguntas
+      }
+    );
+
+  };
+
+  reader.readAsDataURL(file);
+
+}
+
+window.borrarFoto = async function(i){
+
+  listaActual.preguntas[i].img=null;
+
+  await update(
+    ref(db,"checklist/"+listaActual.id),
+    {
+      preguntas:listaActual.preguntas
+    }
+  );
+
+}
+
+window.eliminarChecklist = async function(id){
+
+  await remove(
+    ref(db,"checklist/"+id)
+  );
+
+}
+
+render();
+
+</script>
+
+</body>
+</html>
